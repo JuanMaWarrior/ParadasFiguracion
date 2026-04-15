@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FERROSVEL - Planta Parada (v2.0)</title>
+    <!-- CDN de Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- CDN de Iconos Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- CDN de SheetJS (XLSX) -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+
+    <!-- Estilos y Scripts Personalizados -->
+    <link rel="stylesheet" href="style.css">
+    <script src="script.js" defer></script>
+
+</head>
+
+<body class="min-h-screen flex flex-col">
+
+    <!-- Encabezado -->
+    <header class="bg-industrial text-white p-4 shadow-lg sticky top-0 z-50">
+        <div class="container mx-auto flex justify-between items-center">
+            <div>
+                <h1 class="text-2xl font-bold tracking-tight">FERROSVEL <span class="text-ferrosvel">S.A.S.</span></h1>
+                <p class="text-xs text-gray-400 uppercase tracking-widest leading-none" id="subtitulo-encabezado">
+                    Sistema de
+                    Gestión de Paradas</p>
+            </div>
+            <div class="flex items-center space-x-4">
+                <div class="hidden md:flex flex-col items-end mr-2">
+                    <span class="text-[10px] font-bold text-gray-400 uppercase leading-none"
+                        id="nombre-pantalla-usuario">Operario</span>
+                    <span class="text-[8px] text-ferrosvel font-black uppercase" id="maquina-pantalla-usuario">No
+                        Seleccionado</span>
+                </div>
+                <button onclick="mostrarModalCambiarContrasena()"
+                    class="p-2 hover:bg-zinc-800 rounded-full transition-colors text-gray-400 hover:text-white"
+                    title="Cambiar Contraseña">
+                    <i data-lucide="key" class="w-5 h-5"></i>
+                </button>
+                <button onclick="cerrarSesion()"
+                    class="p-2 hover:bg-zinc-800 rounded-full transition-colors text-gray-400 hover:text-white"
+                    title="Cerrar Sesión">
+                    <i data-lucide="power" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Capa de Autenticación -->
+    <div id="capa-autenticacion"
+        class="fixed inset-0 capa-superpuesta-autenticacion flex items-center justify-center p-4">
+        <div class="max-w-md w-full panel-cristal rounded-3xl p-8 shadow-2xl text-white">
+            <div class="text-center mb-8">
+                <h2 class="text-3xl font-black tracking-tight mb-2">BIENVENIDO</h2>
+                <p class="text-gray-400 text-sm uppercase tracking-widest">Ingrese sus credenciales</p>
+            </div>
+            <form id="formulario-login" class="space-y-6">
+                <div>
+                    <label class="block text-xs font-bold text-gray-400 uppercase mb-2">Usuario</label>
+                    <input type="text" id="usuario-login" required
+                        class="w-full bg-zinc-800 border border-zinc-700 rounded-xl p-4 text-white focus:ring-2 focus:ring-ferrosvel outline-none transition-all"
+                        placeholder="Ej: Cariza">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-400 uppercase mb-2">Contraseña</label>
+                    <input type="password" id="contrasena-login" required
+                        class="w-full bg-zinc-800 border border-zinc-700 rounded-xl p-4 text-white focus:ring-2 focus:ring-ferrosvel outline-none transition-all"
+                        placeholder="••••••••">
+                </div>
+                <button type="submit"
+                    class="w-full bg-ferrosvel hover:bg-red-700 text-white font-bold py-4 rounded-xl transition-all shadow-lg active:scale-95 uppercase tracking-widest">
+                    Iniciar Sesión
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Capa de Selección de Máquina -->
+    <div id="capa-seleccion"
+        class="fixed inset-0 capa-superpuesta-autenticacion flex items-center justify-center p-4 hidden">
+        <div class="max-w-4xl w-full text-white">
+            <div class="text-center mb-12">
+                <h2 class="text-4xl font-black mb-2 uppercase italic tracking-tighter">Selección de Máquina</h2>
+                <p class="text-gray-400 uppercase tracking-widest" id="nombre-sede-seleccion">Sede: Cargando...</p>
+            </div>
+            <div id="rejilla-seleccion"
+                class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 max-h-[60vh] overflow-y-auto pr-2 barra-personalizada">
+                <!-- Máquinas inyectadas dinámicamente -->
+            </div>
+            <div class="mt-12 text-center">
+                <button onclick="cerrarSesion()"
+                    class="text-gray-500 hover:text-white transition-colors uppercase text-xs font-bold tracking-widest flex items-center justify-center mx-auto space-x-2">
+                    <i data-lucide="log-out" class="w-4 h-4"></i>
+                    <span>Cerrar Sesión</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Contenido Principal -->
+    <main class="flex-grow container mx-auto p-4 pb-24 md:pb-4">
+
+        <!-- Pestaña: Inicio -->
+        <section id="pestaña-inicio" class="contenido-pestaña space-y-6">
+            <h2 class="text-2xl font-black text-industrial uppercase tracking-tight">Estado de Planta</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4" id="rejilla-maquinas">
+                <!-- Máquinas M1-M7 inyectadas por JS -->
+            </div>
+
+            <div onclick="cambiarPestaña('historial')"
+                class="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 cursor-pointer hover:shadow-md transition-shadow active:scale-[0.98]">
+                <div class="flex items-center space-x-4">
+                    <div class="bg-red-50 p-3 rounded-lg">
+                        <i data-lucide="activity" class="text-ferrosvel"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-industrial font-bold text-lg">Historial Local</h2>
+                        <p class="text-3xl font-black text-ferrosvel" id="recuento-resumen">0 Eventos</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+
+        <!-- Pestaña: Historial -->
+        <section id="pestaña-historial" class="contenido-pestaña hidden">
+            <div class="bg-white rounded-3xl shadow-sm overflow-hidden border border-gray-200">
+                <div
+                    class="p-6 border-b border-gray-100 bg-gray-50 flex flex-col md:flex-row justify-between items-center space-y-4 md:space-y-0">
+                    <div class="flex items-center space-x-3">
+                        <h2 class="font-bold text-industrial text-xl">Historial de Eventos</h2>
+                        <span
+                            class="text-[10px] bg-zinc-200 text-zinc-600 px-2 py-0.5 rounded font-black uppercase">v2.1</span>
+                    </div>
+                    <div id="recuento-resumen-historial" class="text-xs font-bold text-gray-400 uppercase">0 Eventos
+                    </div>
+                    <div class="flex flex-wrap items-center gap-4 text-xs">
+                        <div class="flex items-center space-x-2">
+                            <label class="text-[9px] font-black text-gray-400 uppercase">Desde:</label>
+                            <input type="date" id="filtro-fecha-inicio" onchange="actualizarInterfaz()" class="bg-white border border-gray-200 rounded-lg px-2 py-1 outline-none focus:ring-1 focus:ring-ferrosvel">
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <label class="text-[9px] font-black text-gray-400 uppercase">Hasta:</label>
+                            <input type="date" id="filtro-fecha-fin" onchange="actualizarInterfaz()" class="bg-white border border-gray-200 rounded-lg px-2 py-1 outline-none focus:ring-1 focus:ring-ferrosvel">
+                        </div>
+                        <button onclick="limpiarFiltrosFechas()" class="text-gray-300 hover:text-ferrosvel transition-colors" title="Limpiar Filtros">
+                            <i data-lucide="filter-x" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                    <button onclick="exportarXLSX()" id="boton-exportar"
+                        class="bg-green-600 hover:bg-green-700 text-white font-bold px-4 py-2 rounded-xl transition-all shadow-md flex items-center space-x-2 text-sm active:scale-95">
+                        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                        <span>DESCARGAR EXCEL</span>
+                    </button>
+                </div>
+                <div class="px-6 py-4 bg-gray-50/50 border-b border-gray-100 flex gap-8">
+                    <div class="flex flex-col">
+                        <span class="text-[9px] font-black text-gray-400 uppercase tracking-widest">Este Mes</span>
+                        <span id="stats-mes-actual" class="text-lg font-black text-industrial">0</span>
+                    </div>
+                    <div class="flex flex-col border-l border-gray-200 pl-8">
+                        <span class="text-[9px] font-black text-gray-400 uppercase tracking-widest">Mes Pasado</span>
+                        <span id="stats-mes-pasado" class="text-lg font-black text-gray-500">0</span>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left">
+                        <thead>
+                            <tr class="text-[10px] uppercase text-gray-400 font-black border-b border-gray-50">
+                                <th class="px-6 py-4">Máquina</th>
+                                <th class="px-6 py-4">Motivo</th>
+                                <th class="px-6 py-4">F. Parada</th>
+                                <th class="px-6 py-4">F. Reinicio</th>
+                                <th class="px-6 py-4 text-ferrosvel">Duración</th>
+                                <th class="px-6 py-4" id="encabezado-accion-historial">Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cuerpo-historial" class="divide-y divide-gray-50">
+                            <!-- Datos inyectados aquí -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- Pestaña: Usuarios (Solo Admin) -->
+        <section id="pestaña-usuarios" class="contenido-pestaña hidden">
+            <div class="bg-white rounded-3xl shadow-sm overflow-hidden border border-gray-200 p-6">
+                <div class="flex flex-col md:flex-row justify-between items-center mb-6 space-y-4 md:space-y-0">
+                    <div>
+                        <h3 class="text-xl font-black text-industrial uppercase tracking-tight">Gestión de Usuarios</h3>
+                        <p class="text-xs text-gray-400 font-bold uppercase tracking-widest">Administración de perfiles
+                            y accesos</p>
+                    </div>
+                    <button onclick="mostrarFormularioUsuario()"
+                        class="bg-industrial hover:bg-black text-white font-bold px-6 py-3 rounded-xl transition-all shadow-lg flex items-center space-x-2 text-sm active:scale-95">
+                        <i data-lucide="user-plus" class="w-4 h-4"></i>
+                        <span>NUEVO USUARIO</span>
+                    </button>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left">
+                        <thead>
+                            <tr class="text-[10px] uppercase text-gray-400 font-black border-b border-gray-100">
+                                <th class="px-4 py-3">Usuario</th>
+                                <th class="px-4 py-3">Nombre</th>
+                                <th class="px-4 py-3">Sede</th>
+                                <th class="px-4 py-3">Rol</th>
+                                <th class="px-4 py-3 text-right">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cuerpo-tabla-usuarios" class="divide-y divide-gray-50 text-sm">
+                            <!-- Usuarios inyectados aquí -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Pestañas de Navegación -->
+    <nav
+        class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-[100] md:bg-white/90 md:backdrop-blur-xl md:mb-6 md:mx-auto md:max-w-md md:rounded-full md:shadow-2xl md:border md:bottom-6 md:px-4">
+        <div class="flex justify-around items-center h-20 md:h-16 gap-1">
+            <button onclick="cambiarPestaña('inicio')"
+                class="boton-nav flex-1 flex flex-col items-center justify-center space-y-1 text-gray-400"
+                id="nav-inicio">
+                <i data-lucide="layout-grid" class="w-6 h-6"></i>
+                <span class="text-[10px] font-black uppercase whitespace-nowrap">Monitor</span>
+            </button>
+            <button onclick="cambiarPestaña('registrar')"
+                class="boton-nav flex-1 flex flex-col items-center justify-center space-y-1 text-gray-400 hidden"
+                id="nav-registrar">
+                <i data-lucide="plus-circle" class="w-6 h-6"></i>
+                <span class="text-[10px] font-black uppercase whitespace-nowrap">Registrar</span>
+            </button>
+            <button onclick="cambiarPestaña('historial')"
+                class="boton-nav flex-1 flex flex-col items-center justify-center space-y-1 text-gray-400"
+                id="nav-historial">
+                <i data-lucide="list" class="w-6 h-6"></i>
+                <span class="text-[10px] font-black uppercase whitespace-nowrap">Historial</span>
+            </button>
+            <button onclick="cambiarPestaña('usuarios')"
+                class="boton-nav flex-1 flex flex-col items-center justify-center space-y-1 text-gray-400 hidden"
+                id="nav-usuarios">
+                <i data-lucide="users" class="w-6 h-6"></i>
+                <span class="text-[10px] font-black uppercase whitespace-nowrap">Usuarios</span>
+            </button>
+        </div>
+    </nav>
+
+
+    <!-- Modal Personalizado -->
+    <div id="modal-personalizado"
+        class="fixed inset-0 z-[1050] flex items-center justify-center hidden opacity-0 transition-all duration-300">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="cerrarModal()"></div>
+        <div class="bg-white rounded-3xl shadow-2xl p-8 max-w-sm w-[90%] relative z-10 transform scale-90 transition-all duration-300"
+            id="contenedor-modal">
+            <div class="flex flex-col items-center text-center space-y-4">
+                <div id="contenedor-icono-modal" class="p-4 rounded-full bg-red-100 text-red-600">
+                    <i data-lucide="alert-circle" class="w-12 h-12" id="icono-modal"></i>
+                </div>
+                <h3 class="text-xl font-black text-industrial uppercase tracking-tight" id="titulo-modal">Aviso</h3>
+                <p class="text-gray-600 font-medium" id="mensaje-modal">Mensaje del sistema</p>
+                <button onclick="cerrarModal()"
+                    class="w-full bg-industrial hover:bg-black text-white font-bold py-4 rounded-2xl transition-all shadow-lg active:scale-95 uppercase tracking-widest text-sm">
+                    ACEPTAR
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Formulario de Usuario -->
+    <div id="modal-usuario"
+        class="fixed inset-0 z-[210] flex items-center justify-center hidden opacity-0 transition-all duration-300">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="cerrarModalUsuario()"></div>
+        <div class="bg-white rounded-3xl shadow-2xl p-8 max-w-lg w-[90%] relative z-10 transform scale-95 transition-all duration-300 overflow-y-auto max-h-[90vh]"
+            id="contenedor-modal-usuario">
+            <h3 class="text-2xl font-black text-industrial uppercase tracking-tight mb-6" id="titulo-modal-usuario">
+                Gestión de Usuario</h3>
+            <form id="formulario-usuario" class="space-y-4">
+                <input type="hidden" id="indice-usuario-editar">
+                <div>
+                    <label class="block text-xs font-bold text-gray-400 uppercase mb-1">Nombre Completo</label>
+                    <input type="text" id="nombre-completo-usuario" required
+                        class="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 focus:ring-2 focus:ring-ferrosvel outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-400 uppercase mb-1">Usuario (ID)</label>
+                        <input type="text" id="nombre-usuario" required
+                            class="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 focus:ring-2 focus:ring-ferrosvel outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-400 uppercase mb-1">Contraseña</label>
+                        <input type="password" id="contrasena-usuario"
+                            class="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 focus:ring-2 focus:ring-ferrosvel outline-none">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-400 uppercase mb-1">Sede</label>
+                        <select id="sede-usuario" required
+                            class="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 focus:ring-2 focus:ring-ferrosvel outline-none">
+                            <option value="BELEN">BELÉN</option>
+                            <option value="CENTRO DE SERVICIOS">CENTRO DE SERVICIOS</option>
+                            <option value="GUARNE">GUARNE</option>
+                            <option value="BARRANQUILLA">BARRANQUILLA</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-400 uppercase mb-1">Rol</label>
+                        <select id="rol-usuario" required
+                            class="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 focus:ring-2 focus:ring-ferrosvel outline-none">
+                            <option value="operator">OPERARIO</option>
+                            <option value="admin_general">ADMIN GENERAL</option>
+                            <option value="admin_sede">ADMIN POR SEDE</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="pt-4 flex space-x-3">
+                    <button type="button" onclick="cerrarModalUsuario()"
+                        class="flex-1 border border-gray-200 text-gray-500 font-bold py-3 rounded-xl hover:bg-gray-50 transition-all uppercase tracking-widest text-xs">Cancelar</button>
+                    <button type="submit"
+                        class="flex-1 bg-ferrosvel text-white font-bold py-3 rounded-xl hover:bg-red-700 transition-all shadow-lg uppercase tracking-widest text-xs">Guardar
+                        Usuario</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    </div>
+    <!-- Modal de Registro de Parada -->
+    <div id="modal-registro"
+        class="fixed inset-0 bg-black/80 backdrop-blur-md z-[60] hidden flex items-center justify-center p-4 transition-all duration-300 opacity-0">
+        <div id="contenedor-modal-registro"
+            class="panel-cristal w-full max-w-lg rounded-[2.5rem] p-8 shadow-2xl border border-white/10 transform transition-all duration-300 scale-95">
+            <div class="flex justify-between items-center mb-6">
+                <div class="flex items-center space-x-3">
+                    <div class="p-3 bg-ferrosvel/10 rounded-2xl">
+                        <i data-lucide="alert-triangle" class="text-ferrosvel w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h3 id="titulo-modal-registro"
+                            class="text-2xl font-black text-industrial uppercase tracking-tight">Reportar Parada</h3>
+                        <p class="text-[10px] text-gray-400 font-bold uppercase tracking-widest">Procedimiento de
+                            Seguridad</p>
+                    </div>
+                </div>
+                <button onclick="cerrarModalRegistro()" class="text-gray-400 hover:text-industrial transition-colors">
+                    <i data-lucide="x" class="w-6 h-6"></i>
+                </button>
+            </div>
+
+            <form id="formulario-registro-directo" class="space-y-6">
+                <div class="space-y-4">
+                    <!-- Maquina (Solo lectura) -->
+                    <div class="space-y-2">
+                        <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Máquina a
+                            Parar</label>
+                        <input type="text" id="maquina-registro-form" readonly
+                            class="w-full bg-gray-50 border-0 rounded-2xl p-4 text-industrial font-black uppercase text-sm focus:ring-2 focus:ring-ferrosvel/20 transition-all cursor-not-allowed">
+                    </div>
+
+                    <!-- Motivo -->
+                    <div class="space-y-2">
+                        <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Motivo de la
+                            Parada</label>
+                        <select id="motivo-registro-form" required
+                            class="w-full bg-white border border-gray-100 rounded-2xl p-4 text-industrial font-bold text-sm focus:ring-2 focus:ring-ferrosvel/20 transition-all appearance-none">
+                            <option value="">Seleccione un motivo...</option>
+                            <option value="Abastecimiento de Materia Prima">Abastecimiento de Materia Prima</option>
+                            <option value="Ajuste de Maquina">Ajuste de Maquina</option>
+                            <option value="Alimentación">Alimentación</option>
+                            <option value="Cambio de referencia">Cambio de referencia</option>
+                            <option value="Enredo en maquina">Enredo en maquina</option>
+                            <option value="Falla Eléctrica">Falla Eléctrica</option>
+                            <option value="Falla Mecánica">Falla Mecánica</option>
+                            <option value="Limpieza de Maquina/Área de Trabajo">Limpieza de Maquina/Área de Trabajo
+                            </option>
+                            <option value="Mantenimiento">Mantenimiento</option>
+                            <option value="Puente Grúa Retirando Material">Puente Grúa Retirando Material</option>
+                            <option value="Otro">Otro (Especifique)</option>
+                        </select>
+                    </div>
+
+                    <!-- Comentarios -->
+                    <div class="space-y-2">
+                        <label class="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Comentarios /
+                            Observaciones</label>
+                        <textarea id="comentarios-registro-form" rows="3"
+                            placeholder="Detalle brevemente la situación..."
+                            class="w-full bg-white border border-gray-100 rounded-2xl p-4 text-industrial font-medium text-sm focus:ring-2 focus:ring-ferrosvel/20 transition-all"></textarea>
+                    </div>
+                </div>
+
+                <div class="pt-4 flex space-x-3">
+                    <button type="button" onclick="cerrarModalRegistro()"
+                        class="flex-1 border border-gray-200 text-gray-500 font-bold py-4 rounded-2xl hover:bg-gray-50 transition-all uppercase tracking-widest text-[10px]">Cancelar</button>
+                    <button type="submit"
+                        class="flex-1 bg-industrial text-white font-bold py-4 rounded-2xl hover:bg-black transition-all shadow-lg uppercase tracking-widest text-[10px] flex items-center justify-center space-x-2">
+                        <i data-lucide="power" class="w-3 h-3 text-ferrosvel"></i>
+                        <span>Confirmar Parada</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal de Confirmación de Eliminación -->
+    <div id="modal-confirmacion"
+        class="fixed inset-0 bg-black/80 backdrop-blur-md z-[70] hidden flex items-center justify-center p-4 transition-all duration-300 opacity-0">
+        <div id="contenedor-modal-confirmacion"
+            class="panel-cristal w-full max-w-sm rounded-[2.5rem] p-8 shadow-2xl border border-white/10 transform transition-all duration-300 scale-95 text-center">
+            <div class="mb-6">
+                <div
+                    class="mx-auto w-16 h-16 bg-red-100 text-ferrosvel rounded-full flex items-center justify-center mb-4">
+                    <i data-lucide="alert-triangle" class="w-8 h-8"></i>
+                </div>
+                <h3 id="titulo-confirmacion-eliminar" class="text-xl font-black text-industrial uppercase tracking-tight">¿Eliminar Usuario?</h3>
+                <p id="mensaje-confirmacion-eliminar" class="text-xs text-gray-500 font-medium mt-2">Esta acción no se
+                    puede deshacer.</p>
+            </div>
+
+            <div class="flex space-x-3">
+                <button type="button" onclick="cerrarModalConfirmacion()"
+                    class="flex-1 border border-gray-200 text-gray-500 font-bold py-3 rounded-xl hover:bg-gray-50 transition-all uppercase tracking-widest text-[10px]">Cancelar</button>
+                <button type="button" id="boton-confirmar-eliminar"
+                    class="flex-1 bg-ferrosvel text-white font-bold py-3 rounded-xl hover:bg-red-700 transition-all shadow-lg uppercase tracking-widest text-[10px]">Eliminar</button>
+            </div>
+        </div>
+    </div>
+    <div id="modal-cambiar-contrasena"
+        class="fixed inset-0 bg-black/80 backdrop-blur-md z-[2000] hidden flex items-center justify-center p-4 transition-all duration-300 opacity-0">
+        <div id="contenedor-modal-cambiar-contrasena"
+            class="panel-cristal w-full max-w-sm rounded-[2.5rem] p-8 shadow-2xl border border-white/10 transform transition-all duration-300 scale-95">
+            <h3 class="text-xl font-black text-industrial uppercase tracking-tight mb-6 text-center text-white">Cambiar Contraseña</h3>
+            <form id="formulario-cambiar-contrasena" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-gray-400 uppercase mb-1">Contraseña Actual</label>
+                    <input type="password" id="contrasena-actual" required minlength="4"
+                        class="w-full bg-zinc-800 border border-zinc-700 rounded-xl p-3 text-white focus:ring-2 focus:ring-ferrosvel outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-400 uppercase mb-1">Nueva Contraseña</label>
+                    <input type="password" id="contrasena-nueva" required minlength="4"
+                        class="w-full bg-zinc-800 border border-zinc-700 rounded-xl p-3 text-white focus:ring-2 focus:ring-ferrosvel outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-400 uppercase mb-1">Confirmar Nueva Contraseña</label>
+                    <input type="password" id="contrasena-confirmar" required minlength="4"
+                        class="w-full bg-zinc-800 border border-zinc-700 rounded-xl p-3 text-white focus:ring-2 focus:ring-ferrosvel outline-none">
+                </div>
+                <div class="pt-4 flex space-x-3">
+                    <button type="button" onclick="cerrarModalCambiarContrasena()"
+                        class="flex-1 border border-zinc-700 text-gray-400 font-bold py-3 rounded-xl hover:bg-zinc-800 transition-all uppercase tracking-widest text-[10px]">Cancelar</button>
+                    <button type="submit"
+                        class="flex-1 bg-ferrosvel text-white font-bold py-3 rounded-xl hover:bg-red-700 transition-all shadow-lg uppercase tracking-widest text-[10px]">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Notificaciones Globales -->
+    <div id="alerta-global"
+        class="fixed bottom-10 left-1/2 -translate-x-1/2 z-[100] transition-all transform translate-y-full opacity-0 pointer-events-none">
+        <div
+            class="bg-industrial text-white px-8 py-4 rounded-2xl shadow-2xl border border-gray-800 flex items-center space-x-4">
+            <div id="icono-alerta" class="p-2 bg-ferrosvel rounded-lg">
+                <i data-lucide="info" class="w-6 h-6"></i>
+            </div>
+            <p id="mensaje-alerta" class="font-bold text-sm tracking-tight"></p>
+        </div>
+    </div>
+
+</body>
+
+</html>

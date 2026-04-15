@@ -1,0 +1,16 @@
+# Dependencias
+node_modules/
+
+# Archivos temporales
+*.tmp
+*.log
+migrate.php
+verificar_db.php
+
+# Configuraciones de editores
+.vscode/
+.idea/
+
+# Otros
+.DS_Store
+Thumbs.db
